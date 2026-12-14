@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开平碉楼 · Three.js</title>
+<style>
+  :root { --ink:#f4eee1; --mute:rgba(244,238,225,.6); --line:rgba(244,238,225,.16); --panel:rgba(16,14,12,.55); --gold:#e3b96d; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0c0b0a; color:var(--ink); font:14px/1.5 "PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,"Segoe UI",sans-serif; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; transition:width .35s ease; }
+  body.compare #c { width:50%; }
+  .shade { position:fixed; inset:0; pointer-events:none; background:radial-gradient(130% 100% at 50% 42%, transparent 58%, rgba(0,0,0,.32) 100%); transition:width .35s ease; }
+  body.compare .shade { width:50%; }
+  .topshade { position:fixed; left:0; top:0; width:52vw; height:38vh; pointer-events:none; background:radial-gradient(ellipse at 0% 0%, rgba(10,9,8,.66) 0%, rgba(10,9,8,.3) 44%, transparent 72%); }
+  body.compare .topshade { width:26vw; }
+  body.still .topshade { display:none; }
+  .card { position:fixed; left:28px; top:26px; pointer-events:none; text-shadow:0 1px 12px rgba(0,0,0,.55); }
+  .card .over { font-size:12px; letter-spacing:.32em; color:var(--gold); }
+  .card h1 { margin:6px 0 2px; font:600 44px/1.1 "Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif; letter-spacing:.12em; }
+  .card .sub { color:var(--mute); font-size:14px; letter-spacing:.06em; }
+  .card .stats { margin-top:10px; font-size:12px; color:var(--mute); font-variant-numeric:tabular-nums; max-width:520px; }
+  .dock { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); display:flex; flex-wrap:wrap; justify-content:center; gap:10px 16px; padding:12px 18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 12px 40px rgba(0,0,0,.35); transition:left .35s ease, transform .35s ease; }
+  body.compare .dock { left:25%; transform:translateX(-50%) scale(.92); transform-origin:bottom center; }
+  .grp { display:flex; align-items:center; gap:8px; }
+  .grp .lbl { font-size:12px; color:var(--mute); letter-spacing:.1em; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .seg button { font:inherit; font-size:13px; color:var(--ink); background:transparent; border:0; padding:7px 13px; cursor:pointer; transition:background .2s,color .2s; white-space:nowrap; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button:hover { background:rgba(244,238,225,.08); }
+  .seg button.on { background:var(--gold); color:#1b150c; font-weight:600; }
+  .tog { font:inherit; font-size:13px; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:999px; padding:7px 14px; cursor:pointer; transition:all .2s; white-space:nowrap; }
+  .tog:hover { background:rgba(244,238,225,.08); }
+  .tog.on { background:var(--gold); color:#1b150c; font-weight:600; border-color:var(--gold); }
+  .cut { display:flex; align-items:center; gap:8px; }
+  .cut input { width:110px; accent-color:var(--gold); }
+  .hint { position:fixed; right:24px; bottom:26px; font-size:12px; color:var(--mute); pointer-events:none; text-shadow:0 1px 8px rgba(0,0,0,.6); }
+  body.compare .hint { display:none; }
+  #cmp { position:fixed; top:0; right:0; width:50%; height:100%; border:0; border-left:1px solid var(--line); background:#e7e3da; display:none; }
+  body.compare #cmp { display:block; }
+  #cmpClose { position:fixed; top:14px; right:16px; display:none; z-index:5; background:rgba(16,14,12,.7); }
+  body.compare #cmpClose { display:block; }
+  #leads, #labels { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden; }
+  body.compare #leads, body.compare #labels { width:50%; }
+  #leads line { stroke:rgba(244,238,225,.6); stroke-width:1; }
+  #leads circle { fill:var(--gold); }
+  .tag { position:absolute; left:0; top:0; padding:4px 10px 4px 9px; border-left:2px solid var(--gold); background:rgba(16,14,12,.66); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); border-radius:0 6px 6px 0; white-space:nowrap; opacity:0; transition:opacity .25s; will-change:transform; }
+  .tag.show { opacity:1; }
+  .tag b { font-weight:600; font-size:13px; }
+  .tag span { color:var(--mute); font-size:11px; margin-left:6px; }
+  #load { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; background:#0c0b0a; z-index:9; transition:opacity .6s; }
+  #load .t { font:600 26px/1 "Noto Serif SC","Songti SC","STSong","SimSun",serif; letter-spacing:.3em; color:var(--gold); }
+  #load .s { font-size:12px; color:var(--mute); letter-spacing:.2em; }
+  #load.hide { opacity:0; pointer-events:none; }
+  body.still .card, body.still .dock, body.still .hint, body.still .shade { display:none; }
+  @media (max-width:820px) { .card h1 { font-size:30px; } .card { left:16px; top:14px; } .dock { bottom:12px; width:calc(100% - 24px); padding:10px; } .hint { display:none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="shade"></div><div class="topshade"></div>
+<div class="card">
+  <div class="over">世界文化遗产 · 广东开平</div>
+  <h1>开平碉楼</h1>
+  <div class="sub">穹顶望亭 · 四角角亭 · 挑台敞廊 —— Three.js 实时渲染</div>
+  <div class="stats" id="stats"></div>
+</div>
+<div class="dock">
+  <div class="grp"><span class="lbl">视角</span><div class="seg" id="views"></div></div>
+  <div class="grp"><span class="lbl">光线</span><div class="seg" id="lights"></div></div>
+  <div class="grp"><button class="tog" id="tLabels">标注</button><button class="tog" id="tSpin">自动旋转</button><button class="tog" id="tCompare">对比积木版</button></div>
+  <div class="grp cut"><span class="lbl">剖切</span><input id="cut" type="range" min="0" max="100" value="0"></div>
+</div>
+<div class="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+<svg id="leads"></svg><div id="labels"></div>
+<iframe id="cmp" title="积木版"></iframe><button class="tog" id="cmpClose">关闭对比</button>
+<div id="load"><div class="t">开平碉楼</div><div class="s">正在搭建 · 生成贴图与几何</div></div>
+<script type="importmap">/*IMPORTMAP*/</script>
+<script type="module">
+/*APP*/
+</script>
+</body></html>
